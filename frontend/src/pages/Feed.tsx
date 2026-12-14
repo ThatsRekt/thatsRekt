@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchFeedPage, type FeedPost, type SortOption } from '../lib/queries'
 import { selectArchive, formatAmountUsd, type ArchivePost } from '../lib/archive'
 import { liveIndexedChains } from '../lib/chains'
-import { groupIntoIncidents, type IncidentGroup } from '../lib/incidents'
+import { groupIntoIncidents, isHiddenFromFeed, type IncidentGroup } from '../lib/incidents'
 import { PostCard } from '../components/PostCard'
 import { IncidentCard } from '../components/IncidentCard'
 import { ChainSelector } from '../components/ChainSelector'
@@ -366,11 +366,8 @@ function LiveSection({
     setShowAllLive(false)
   }, [showArchive])
 
-  // Hide posts that have been net-rejected by the community: 2+ downvotes
-  // and more downvotes than upvotes.
-  const visiblePosts = posts.filter(
-    (p) => !(p.disconfirmations >= 2 && p.disconfirmations > p.confirmations),
-  )
+  // Product call (2026-12-04): any downvote takes a post off the feed.
+  const visiblePosts = posts.filter((p) => !isHiddenFromFeed(p))
   const capped = showArchive && !showAllLive
   const displayedPosts = capped ? visiblePosts.slice(0, LIVE_POSTS_WHEN_ARCHIVE) : visiblePosts
 

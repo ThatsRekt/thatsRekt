@@ -182,6 +182,16 @@ export function groupKey(post: FeedPost): string {
 }
 
 /**
+ * Whether the feed drops a post. Product call (2026-12-04): a single
+ * downvote is enough. Stricter than the protocol's own "downvoted"
+ * (2+ disconfirmations, which the FDR still uses). The post stays
+ * reachable by direct link.
+ */
+export function isHiddenFromFeed(post: Pick<FeedPost, 'disconfirmations'>): boolean {
+  return post.disconfirmations > 0
+}
+
+/**
  * Whether a post is being disputed.
  *
  * A row is disputed when `disconfirmations > confirmations`.

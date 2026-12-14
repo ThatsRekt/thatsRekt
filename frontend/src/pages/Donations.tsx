@@ -45,13 +45,9 @@ export function Donations() {
         <h1 className="font-black uppercase tracking-tighter text-4xl sm:text-5xl leading-none">
           donate
         </h1>
-        <p className="text-xs uppercase tracking-widest text-neutral-700">
-          [the dao fund campaign]
-        </p>
         <p className="text-base leading-relaxed text-neutral-800">
-          thatsRekt was selected for The DAO Fund, an Ethereum security
-          public good. Please support the campaign. Direct donations to
-          thatsrekt.eth still work.
+          thatsRekt is an Ethereum security public good. Donations to
+          thatsrekt.eth keep it running.
         </p>
       </header>
 
@@ -70,8 +66,7 @@ export function Donations() {
           </span>
         </div>
         <p className="text-xs leading-relaxed text-neutral-700">
-          Tracks direct donations to the legacy address. The DAO Fund
-          campaign is separate.
+          Tracks donations to thatsrekt.eth.
         </p>
 
         {/* Bar */}

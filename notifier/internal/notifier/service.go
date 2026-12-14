@@ -227,12 +227,23 @@ func (s *Service) PollOnce(ctx context.Context) {
 		return posts[i].CreatedAtTimestamp < posts[j].CreatedAtTimestamp
 	})
 
+	// Chains with no high-water mark at the start of this poll are being
+	// seeded. Decide that once, up front: the first old post sets the mark,
+	// and every later old post of the same chain in this window must also
+	// only advance it — otherwise a fresh state republishes the whole window.
+	seeding := map[string]bool{}
+	for _, p := range posts {
+		if s.Store.LastSeen(p.Chain.Slug) == "" {
+			seeding[p.Chain.Slug] = true
+		}
+	}
+
 	for _, p := range posts {
 		// --- State 1: brand-new post ---
 		if s.isNew(p) {
 			// Seeding a chain with no high-water mark: an old post only sets
 			// the mark. A chain that has one publishes every new id.
-			if s.Store.LastSeen(p.Chain.Slug) == "" && s.tooOldToRepublish(p) {
+			if seeding[p.Chain.Slug] && s.tooOldToRepublish(p) {
 				s.Logger.Info("seeding high-water mark from an old post — not sending",
 					"post_id", p.ID,
 					"created_at", p.CreatedAtTimestamp,

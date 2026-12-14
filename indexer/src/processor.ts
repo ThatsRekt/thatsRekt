@@ -150,6 +150,8 @@ const buildRpcProcessor = ({
   }
 }
 
+export const REGISTRY_PORTAL_HEAD_POLL_INTERVAL_MS = 10_000
+
 export const buildRegistryPortalDataSource = ({
   portal,
   contractAddress,
@@ -179,6 +181,10 @@ export const buildRegistryPortalDataSource = ({
     .setPortal({
       url: portal.url,
       http: portal.http,
+      // At head the portal answers 204 until a new finalized block exists; the
+      // client's default (0) re-requests instantly, which busy-loops against
+      // the shim. Data is finalized-only and the shim caches heads for 15s.
+      headPollInterval: REGISTRY_PORTAL_HEAD_POLL_INTERVAL_MS,
     })
     .setFields(LOG_FIELDS)
     .setBlockRange(range)

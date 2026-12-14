@@ -41,6 +41,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/ThatsRekt/thatsRekt/notifier/internal/graphql"
 	"github.com/ThatsRekt/thatsRekt/notifier/internal/notifier"
@@ -2183,5 +2184,56 @@ func TestAmendmentAfterGiveUp_Republishes(t *testing.T) {
 	}
 	if msgID != 200 {
 		t.Errorf("expected message_id=200 after republish, got %d", msgID)
+	}
+}
+
+// TestFreshState_OldPostsNeverFlood is the go-live guard for a notifier that
+// starts with empty state (lost or new S3 bucket). Every post in the window is
+// older than MaxRepublishAge, so NONE may be sent — not just the first one per
+// chain. Before the fix, the first old post set the high-water mark and every
+// later (higher-id) old post on that chain was published as "new".
+func TestFreshState_OldPostsNeverFlood(t *testing.T) {
+	st := store.NewInMemory()
+	bot := &stubBot{}
+	var posts []graphql.Post
+	for _, id := range []string{"ethereum-70", "ethereum-71", "ethereum-72", "base-9", "base-10"} {
+		p := makeEthPost(id)
+		if strings.HasPrefix(id, "base-") {
+			p.Chain.Slug = "base"
+		}
+		posts = append(posts, p) // CreatedAtTimestamp 2026-06-01: months old
+	}
+	svc := &notifier.Service{
+		GQL: &stubGQL{posts: posts}, Bot: bot, Store: st,
+		ChannelID: "@testchan", SiteURL: "https://thatsrekt.com", Logger: makeTestLogger(),
+		MaxRepublishAge: time.Hour,
+		Now:             func() time.Time { return time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC) },
+	}
+
+	svc.PollOnce(context.Background())
+
+	bot.mu.Lock()
+	sends := len(bot.sends)
+	bot.mu.Unlock()
+	if sends != 0 {
+		t.Fatalf("fresh state must not republish old posts: got %d sends", sends)
+	}
+	if got := st.LastSeen("ethereum"); got != "ethereum-72" {
+		t.Errorf("ethereum high-water mark: want ethereum-72, got %q", got)
+	}
+	if got := st.LastSeen("base"); got != "base-10" {
+		t.Errorf("base high-water mark: want base-10, got %q", got)
+	}
+
+	// A genuinely new post after seeding is still published.
+	fresh := makeEthPost("ethereum-73")
+	fresh.CreatedAtTimestamp = "2026-12-03T23:30:00Z"
+	svc.GQL = &stubGQL{posts: append(posts, fresh)}
+	svc.PollOnce(context.Background())
+	bot.mu.Lock()
+	sends = len(bot.sends)
+	bot.mu.Unlock()
+	if sends != 1 {
+		t.Fatalf("new post after seeding: want 1 send, got %d", sends)
 	}
 }

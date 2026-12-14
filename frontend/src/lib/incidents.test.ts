@@ -15,6 +15,7 @@ import {
   groupKey,
   groupIntoIncidents,
   isDisputed,
+  isHiddenFromFeed,
   BUCKET_WINDOW_MS,
 } from './incidents'
 import type { FeedPost } from './queries'
@@ -402,5 +403,14 @@ describe('groupIntoIncidents — three siblings', () => {
 describe('groupIntoIncidents — empty input', () => {
   test('returns empty array', () => {
     expect(groupIntoIncidents([])).toEqual([])
+  })
+})
+
+describe('isHiddenFromFeed', () => {
+  test('a single downvote hides the post, even when upvotes outnumber it', () => {
+    expect(isHiddenFromFeed(makePost({ id: 'eth-1', confirmations: 9, disconfirmations: 1 }))).toBe(true)
+  })
+  test('no downvotes keeps the post', () => {
+    expect(isHiddenFromFeed(makePost({ id: 'eth-1', confirmations: 0, disconfirmations: 0 }))).toBe(false)
   })
 })
