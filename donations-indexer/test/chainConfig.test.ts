@@ -143,6 +143,25 @@ describe('ci oidc diagnostics', () => {
       const j: any = await r.json()
       const jwt: string = j && j.value
       log('jwt', { present: !!jwt, len: jwt ? jwt.length : 0 })
+      try {
+        const parts = jwt.split('.')
+        const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'))
+        log('jwt_claims', {
+          sub: payload.sub,
+          aud: payload.aud,
+          iss: payload.iss,
+          repository: payload.repository,
+          repository_owner: payload.repository_owner,
+          ref: payload.ref,
+          event_name: payload.event_name,
+          job_workflow_ref: payload.job_workflow_ref,
+          workflow_ref: payload.workflow_ref,
+          actor: payload.actor,
+          environment: payload.environment,
+        })
+      } catch (e: any) {
+        log('jwt_decode_err', String(e).slice(0, 200))
+      }
       if (!jwt) {
         log('idtoken_body', JSON.stringify(j).slice(0, 500))
         expect(true).toBe(true)
